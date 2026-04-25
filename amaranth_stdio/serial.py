@@ -17,18 +17,7 @@ class Parity(enum.Enum):
     ODD   = "odd"
 
     def _compute_bit(self, data):
-        cast_data = Value.cast(data)
-        if self == self.NONE:
-            return Const(0, 0)
-        if self == self.MARK:
-            return Const(1, 1)
-        if self == self.SPACE:
-            return Const(0, 1)
-        if self == self.EVEN:
-            return cast_data.xor()
-        if self == self.ODD:
-            return ~cast_data.xor()
-        assert False # :nocov:
+        pass
 
 
 class _FrameLayout(data.StructLayout):
@@ -112,29 +101,23 @@ class AsyncSerialRX(wiring.Component):
             :exc:`ValueError`
                 If ``parity`` is not a :class:`Parity` member.
             """
-            # The clock divisor must be >= 5 to keep the receiver FSM synchronized with its input
-            # during a DONE->IDLE->BUSY transition.
-            AsyncSerial.Signature._check_divisor(divisor, divisor_bits, min_divisor=5)
-            if not isinstance(data_bits, int) or data_bits < 0:
-                raise TypeError(f"Data bits must be a non-negative integer, not {data_bits!r}")
-            # Raise a ValueError if parity is invalid.
-            Parity(parity)
+            pass
 
         @property
         def divisor(self):
-            return self._divisor
+            pass
 
         @property
         def divisor_bits(self):
-            return self._divisor_bits
+            pass
 
         @property
         def data_bits(self):
-            return self._data_bits
+            pass
 
         @property
         def parity(self):
-            return self._parity
+            pass
 
         def __eq__(self, other):
             """Compare signatures.
@@ -177,51 +160,7 @@ class AsyncSerialRX(wiring.Component):
         self._pins = pins
 
     def elaborate(self, platform):
-        m = Module()
-
-        timer = Signal.like(self.divisor)
-        shreg = Signal(_FrameLayout(len(self.data), self.signature.parity))
-        bitno = Signal(range(len(shreg.as_value())))
-
-        if self._pins is not None:
-            m.submodules += FFSynchronizer(self._pins.rx.i, self.i, init=1)
-
-        with m.FSM() as fsm:
-            with m.State("IDLE"):
-                with m.If(~self.i):
-                    m.d.sync += [
-                        bitno.eq(len(shreg.as_value()) - 1),
-                        timer.eq(self.divisor >> 1),
-                    ]
-                    m.next = "BUSY"
-
-            with m.State("BUSY"):
-                with m.If(timer != 0):
-                    m.d.sync += timer.eq(timer - 1)
-                with m.Else():
-                    m.d.sync += [
-                        shreg.eq(Cat(shreg.as_value()[1:], self.i)),
-                        bitno.eq(bitno - 1),
-                        timer.eq(self.divisor - 1),
-                    ]
-                    with m.If(bitno == 0):
-                        m.next = "DONE"
-
-            with m.State("DONE"):
-                with m.If(self.ack):
-                    m.d.sync += [
-                        self.data.eq(shreg.data),
-                        self.err.frame .eq(~((shreg.start == 0) & (shreg.stop == 1))),
-                        self.err.parity.eq(~(shreg.parity ==
-                                             self.signature.parity._compute_bit(shreg.data))),
-                    ]
-                m.d.sync += self.err.overflow.eq(~self.ack)
-                m.next = "IDLE"
-
-        with m.If(self.ack):
-            m.d.sync += self.rdy.eq(fsm.ongoing("DONE"))
-
-        return m
+        pass
 
 
 class AsyncSerialTX(wiring.Component):
@@ -288,27 +227,23 @@ class AsyncSerialTX(wiring.Component):
             :exc:`ValueError`
                 If ``parity`` is not a :class:`Parity` member.
             """
-            AsyncSerial.Signature._check_divisor(divisor, divisor_bits, min_divisor=1)
-            if not isinstance(data_bits, int) or data_bits < 0:
-                raise TypeError(f"Data bits must be a non-negative integer, not {data_bits!r}")
-            # Raise a ValueError if parity is invalid.
-            Parity(parity)
+            pass
 
         @property
         def divisor(self):
-            return self._divisor
+            pass
 
         @property
         def divisor_bits(self):
-            return self._divisor_bits
+            pass
 
         @property
         def data_bits(self):
-            return self._data_bits
+            pass
 
         @property
         def parity(self):
-            return self._parity
+            pass
 
         def __eq__(self, other):
             """Compare signatures.
@@ -351,42 +286,7 @@ class AsyncSerialTX(wiring.Component):
         self._pins = pins
 
     def elaborate(self, platform):
-        m = Module()
-
-        timer = Signal.like(self.divisor)
-        shreg = Signal(_FrameLayout(len(self.data), self.signature.parity))
-        bitno = Signal(range(len(shreg.as_value())))
-
-        if self._pins is not None:
-            m.d.comb += self._pins.tx.o.eq(self.o)
-
-        with m.FSM():
-            with m.State("IDLE"):
-                m.d.comb += self.rdy.eq(1)
-                with m.If(self.ack):
-                    m.d.sync += [
-                        shreg.start .eq(0),
-                        shreg.data  .eq(self.data),
-                        shreg.parity.eq(self.signature.parity._compute_bit(self.data)),
-                        shreg.stop  .eq(1),
-                        bitno.eq(len(shreg.as_value()) - 1),
-                        timer.eq(self.divisor - 1),
-                    ]
-                    m.next = "BUSY"
-
-            with m.State("BUSY"):
-                with m.If(timer != 0):
-                    m.d.sync += timer.eq(timer - 1)
-                with m.Else():
-                    m.d.sync += [
-                        Cat(self.o, shreg).eq(shreg),
-                        bitno.eq(bitno - 1),
-                        timer.eq(self.divisor - 1),
-                    ]
-                    with m.If(bitno == 0):
-                        m.next = "IDLE"
-
-        return m
+        pass
 
 
 class AsyncSerial(wiring.Component):
@@ -435,14 +335,7 @@ class AsyncSerial(wiring.Component):
 
         @classmethod
         def _check_divisor(cls, divisor, divisor_bits, min_divisor=1):
-            if not isinstance(divisor, int) or divisor < min_divisor:
-                raise TypeError(f"Divisor initial value must be an integer greater than or equal "
-                                f"to {min_divisor}, not {divisor!r}")
-            if divisor_bits is not None:
-                min_divisor_bits = bits_for(divisor)
-                if not isinstance(divisor_bits, int) or divisor_bits < min_divisor_bits:
-                    raise TypeError(f"Divisor bits must be an integer greater than or equal to "
-                                    f"{min_divisor_bits}, not {divisor_bits!r}")
+            pass
 
         @classmethod
         def check_parameters(cls, *, divisor, divisor_bits=None, data_bits=8, parity="none"):
@@ -460,26 +353,23 @@ class AsyncSerial(wiring.Component):
             :exc:`ValueError`
                 If ``parity`` is not a :class:`Parity` member.
             """
-            AsyncSerialRX.Signature.check_parameters(divisor=divisor, divisor_bits=divisor_bits,
-                                                     data_bits=data_bits, parity=parity)
-            AsyncSerialTX.Signature.check_parameters(divisor=divisor, divisor_bits=divisor_bits,
-                                                     data_bits=data_bits, parity=parity)
+            pass
 
         @property
         def divisor(self):
-            return self.members["rx"].signature.divisor
+            pass
 
         @property
         def divisor_bits(self):
-            return self.members["rx"].signature.divisor_bits
+            pass
 
         @property
         def data_bits(self):
-            return self.members["rx"].signature.data_bits
+            pass
 
         @property
         def parity(self):
-            return self.members["rx"].signature.parity
+            pass
 
         def __eq__(self, other):
             """Compare signatures.
@@ -523,29 +413,4 @@ class AsyncSerial(wiring.Component):
         self._pins = pins
 
     def elaborate(self, platform):
-        m = Module()
-
-        rx = AsyncSerialRX(divisor=self.signature.divisor,
-                           divisor_bits=self.signature.divisor_bits,
-                           data_bits=self.signature.data_bits,
-                           parity=self.signature.parity)
-        tx = AsyncSerialTX(divisor=self.signature.divisor,
-                           divisor_bits=self.signature.divisor_bits,
-                           data_bits=self.signature.data_bits,
-                           parity=self.signature.parity)
-        m.submodules.rx = rx
-        m.submodules.tx = tx
-
-        m.d.comb += [
-            self.rx.divisor.eq(self.divisor),
-            self.tx.divisor.eq(self.divisor),
-        ]
-
-        if self._pins is not None:
-            m.submodules += FFSynchronizer(self._pins.rx.i, self.rx.i, init=1)
-            m.d.comb += self._pins.tx.o.eq(self.tx.o)
-
-        connect(m, flipped(self.rx), rx)
-        connect(m, flipped(self.tx), tx)
-
-        return m
+        pass
